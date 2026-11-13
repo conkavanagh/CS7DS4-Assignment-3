@@ -15,6 +15,7 @@ type MigrationRecord = {
 
 type MapFeature = {
   type: 'Feature'
+  id?: string | number
   properties: { name?: string }
   geometry: Geometry
 }
@@ -27,7 +28,7 @@ type Corridor = {
   rank?: number
 }
 
-type LocationLevel = 'World' | 'Continent' | 'Region' | 'Country' | 'Development group'
+type LocationLevel = 'World' | 'Continent' | 'Region' | 'Country'
 type Direction = 'Both' | 'Immigration' | 'Emigration'
 type ProjectionMode = 'globe' | 'flat'
 type RankingSection = { title: string; direction: Corridor['direction']; items: Corridor[] }
@@ -45,9 +46,11 @@ const dataPlaceNames: Record<string, string> = {
   'Latin America and the Caribbean': 'LATIN AMERICA AND THE CARIBBEAN',
   'North America': 'NORTHERN AMERICA',
   Oceania: 'OCEANIA',
+  'Dem. Rep. Congo': 'Democratic Republic of the Congo',
+  Russia: 'Russian Federation',
 }
+let countryDataNames: Record<string, string> = {}
 const regions = ['Australia/New Zealand', 'Caribbean', 'Central America', 'Central Asia', 'Eastern Africa', 'Eastern Asia', 'Eastern Europe', 'Middle Africa', 'Northern Africa', 'Northern America', 'Northern Europe', 'Oceania (excluding Australia and New Zealand)', 'South America', 'South-Eastern Asia', 'Southern Africa', 'Southern Asia', 'Southern Europe', 'Western Africa', 'Western Asia', 'Western Europe']
-const developmentGroups = ['High-income countries', 'Low-income countries', 'Lower-middle-income countries', 'Upper-middle-income countries', 'Low-and-Lower-middle-income countries', 'High-and-upper-middle-income countries', 'More developed regions', 'Less developed regions', 'Least developed countries', 'Less developed regions, excluding China', 'Less developed regions, excluding least developed countries']
 const countryCoordinates: Record<string, [number, number]> = {
   France: [2.2, 46.2],
 }
@@ -78,17 +81,6 @@ const locationCoordinates: Record<string, [number, number]> = {
   'Western Africa': [-5, 12],
   'Western Asia': [45, 32],
   'Western Europe': [5, 50],
-  'High-income countries': [10, 40],
-  'Low-income countries': [25, 5],
-  'Lower-middle-income countries': [80, 20],
-  'Upper-middle-income countries': [105, 35],
-  'Low-and-Lower-middle-income countries': [60, 15],
-  'High-and-upper-middle-income countries': [60, 35],
-  'More developed regions': [15, 45],
-  'Less developed regions': [70, 15],
-  'Least developed countries': [25, 5],
-  'Less developed regions, excluding China': [55, 10],
-  'Less developed regions, excluding least developed countries': [75, 20],
 }
 const locationMembers: Record<string, Set<string>> = {
   Africa: new Set(['Algeria', 'Angola', 'Benin', 'Botswana', 'Burkina Faso', 'Burundi', 'Cameroon', 'Central African Rep.', 'Chad', 'Congo', 'Côte d\'Ivoire', 'CÃ´te d’Ivoire', 'Dem. Rep. Congo', 'Djibouti', 'Egypt', 'Eq. Guinea', 'Eritrea', 'eSwatini', 'Ethiopia', 'Gabon', 'Gambia', 'Ghana', 'Guinea', 'Guinea-Bissau', 'Kenya', 'Lesotho', 'Liberia', 'Libya', 'Madagascar', 'Malawi', 'Mali', 'Mauritania', 'Mauritius', 'Morocco', 'Mozambique', 'Namibia', 'Niger', 'Nigeria', 'Rwanda', 'S. Sudan', 'Senegal', 'Seychelles', 'Sierra Leone', 'Somalia', 'South Africa', 'Sudan', 'Tanzania', 'Togo', 'Tunisia', 'Uganda', 'W. Sahara', 'Zambia', 'Zimbabwe']),
@@ -133,27 +125,26 @@ const getIncludedCountries = (focal: string, mapFeatures: MapFeature[]): Set<str
 }
 
 const isOutsideSelectedAggregate = (country: string, focal: string) => !locationMembers[focal]?.has(country)
-const getDataPlaceName = (place: string) => dataPlaceNames[place] ?? place
+const getDataPlaceName = (place: string) => countryDataNames[place] ?? dataPlaceNames[place] ?? place
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <main class="dashboard">
     <header class="masthead">
       <div>
-        <p class="eyebrow">UN DESA · INTERNATIONAL MIGRANT STOCK 2024</p>
         <h1>Migration connections</h1>
-        <p class="subtitle">Where people live abroad, and where people living in a place were born.</p>
+        <p class="subtitle">International migrant stock 2024: Where people live abroad, and where people living in a place were born.</p>
       </div>
       <div class="legend"><span><i class="dot immigration"></i>Immigration</span><span><i class="dot emigration"></i>Emigration</span></div>
     </header>
     <section class="controls" aria-label="Dashboard controls">
-      <label>Geographic level<select id="level"><option>World</option><option>Country</option><option>Region</option><option>Continent</option><option>Development group</option></select></label>
+      <label>Geographic level<select id="level"><option>World</option><option>Country</option><option>Region</option><option>Continent</option></select></label>
       <label>Focal place<select id="focal"></select></label>
       <label id="comparison-control">Compare with<select id="comparison"></select></label>
       <label id="connection-limit-control">Lines per direction<input id="connection-limit" type="number" min="1" max="200" step="1" value="10" inputmode="numeric"></label>
       <div class="button-control year-control">
         <span class="control-label">Snapshot year</span>
         <div class="year-segmented-container">
-          <button id="play-years" type="button" class="play-btn" title="Animate through 1990–2024">▶ Play</button>
+          <button id="play-years" type="button" class="play-btn" title="Animate through 1990-2024">▶ Play</button>
           <div class="segmented" id="year-buttons" role="group" aria-label="Snapshot year">
             ${years.map((year) => `<button type="button" data-year="${year}" class="${year === 2024 ? 'active' : ''}">${year}</button>`).join('')}
           </div>
@@ -175,11 +166,11 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <section class="content-grid">
       <article class="panel map-panel">
         <div class="panel-heading">
-          <div><p class="eyebrow" id="map-heading-eyebrow">CONNECTION GLOBE</p></div>
+          <div><p class="eyebrow" id="map-heading-eyebrow">Connection Globe</p></div>
           <div class="map-heading-controls">
             <div class="segmented proj-segmented" role="group" aria-label="Map projection">
-              <button id="proj-globe" class="proj-btn active" type="button" title="3D Orthographic Globe">🌐 Globe</button>
-              <button id="proj-flat" class="proj-btn" type="button" title="2D Natural Earth Flat Map">🗺️ Flat Map</button>
+              <button id="proj-globe" class="proj-btn active" type="button" title="3D Orthographic Globe">Globe</button>
+              <button id="proj-flat" class="proj-btn" type="button" title="2D Natural Earth Flat Map">Flat Map</button>
             </div>
             <button id="reset-globe" class="reset-button" type="button" title="Reset view">Reset view</button>
           </div>
@@ -189,7 +180,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <article class="panel ranking-panel">
         <div class="panel-heading">
           <div>
-            <p class="eyebrow">RANKED CORRIDORS</p>
+            <p class="eyebrow">Ranked Corridors</p>
             <h2 id="ranking-title">Largest connections</h2>
           </div>
           <span class="hint" id="ranking-hint">Stock · ${years[years.length - 1]}</span>
@@ -199,7 +190,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <article class="panel trend-panel">
         <div class="panel-heading">
           <div>
-            <p class="eyebrow">CHANGE OVER TIME</p>
+            <p class="eyebrow">Change Over Time</p>
             <h2 id="trend-title">Migration stock trend</h2>
           </div>
         </div>
@@ -271,12 +262,14 @@ const getCorridors = (records: MigrationRecord[], focal: string, year: number, s
 
 const getComparisonCorridors = (records: MigrationRecord[], focal: string, comparison: string, year: number, sex: string, direction: Direction): Corridor[] => {
   if (focal === 'World' || comparison === 'None' || focal === comparison) return []
+  const dataFocal = getDataPlaceName(focal)
+  const dataComparison = getDataPlaceName(comparison)
   const pair = records.filter((d) => d.Year === year && d.Sex === sex)
   const inbound = direction === 'Emigration' ? [] : pair
-    .filter((d) => d.Destination === focal && d.Origin === comparison)
+    .filter((d) => d.Destination === dataFocal && d.Origin === dataComparison)
     .map((d) => ({ country: comparison, value: d['Migrant Stock'], direction: 'Immigration' as const }))
   const outbound = direction === 'Immigration' ? [] : pair
-    .filter((d) => d.Origin === focal && d.Destination === comparison)
+    .filter((d) => d.Origin === dataFocal && d.Destination === dataComparison)
     .map((d) => ({ country: comparison, value: d['Migrant Stock'], direction: 'Emigration' as const }))
   return [...inbound, ...outbound]
 }
@@ -323,24 +316,26 @@ const getRankingSections = (records: MigrationRecord[], focal: string, compariso
   ]) {
     let items = all.filter((item) => item.direction === section.direction).slice(0, 5)
     if (comparison !== 'None') {
+      const dataFocal = getDataPlaceName(focal)
+      const dataComparison = getDataPlaceName(comparison)
       const comparisonItem = records
         .filter((d) => d.Year === year && d.Sex === sex && (
           section.direction === 'Immigration'
-            ? d.Destination === focal && d.Origin === comparison
-            : d.Origin === focal && d.Destination === comparison
+            ? d.Destination === dataFocal && d.Origin === dataComparison
+            : d.Origin === dataFocal && d.Destination === dataComparison
         ))
         .map((d) => {
           const rankedRecords = records
             .filter((candidate) => candidate.Year === year && candidate.Sex === sex && (
               section.direction === 'Immigration'
-                ? candidate.Destination === focal && isPhysicalPlace(candidate.Origin, mapNames) && isOutsideSelectedAggregate(candidate.Origin, focal)
-                : candidate.Origin === focal && isPhysicalPlace(candidate.Destination, mapNames) && isOutsideSelectedAggregate(candidate.Destination, focal)
+                ? candidate.Destination === dataFocal && isPhysicalPlace(candidate.Origin, mapNames) && isOutsideSelectedAggregate(candidate.Origin, focal)
+                : candidate.Origin === dataFocal && isPhysicalPlace(candidate.Destination, mapNames) && isOutsideSelectedAggregate(candidate.Destination, focal)
             ))
             .sort((a, b) => b['Migrant Stock'] - a['Migrant Stock'])
           const rank = rankedRecords.findIndex((candidate) => (
             section.direction === 'Immigration'
-              ? candidate.Origin === comparison
-              : candidate.Destination === comparison
+              ? candidate.Origin === dataComparison
+              : candidate.Destination === dataComparison
           )) + 1
           return { country: comparison, value: d['Migrant Stock'], direction: section.direction, comparison: true, rank }
         })
@@ -371,8 +366,8 @@ const render = (records: MigrationRecord[], mapFeatures: MapFeature[], mapNames:
   const corridors = getVisibleCorridors(records, focal, year, sex, direction, mapNames, comparison, connectionLimit)
   const worldHighlights = focal === 'World' ? getWorldHighlights(records, year, sex, mapNames) : []
   const rankingSections = getRankingSections(records, focal, comparison, year, sex, direction, mapNames)
-  const selectedCountries = [focal, comparison].filter((d) => d !== 'World' && d !== 'None')
   const includedCountries = getIncludedCountries(focal, mapFeatures)
+  const comparisonIncludedCountries = getIncludedCountries(comparison, mapFeatures)
   const endpointDirections = new Map<string, Set<Corridor['direction']>>()
   const addEndpoint = (country: string, dir: Corridor['direction']) => {
     const dirs = endpointDirections.get(country) ?? new Set<Corridor['direction']>()
@@ -427,7 +422,7 @@ const render = (records: MigrationRecord[], mapFeatures: MapFeature[], mapNames:
   `
   d3.select('#kpis').html(kpisHtml)
 
-  renderMap(mapFeatures, focal, comparison, selectedCountries, includedCountries, endpointDirections, corridors, year, sex, inbound, outbound, worldHighlights, snapshot, mapNames)
+  renderMap(mapFeatures, focal, comparison, includedCountries, comparisonIncludedCountries, endpointDirections, corridors, year, sex, inbound, outbound, worldHighlights, snapshot, mapNames)
   renderRanking(rankingSections, records, focal, year, sex, mapNames)
   renderTrend(records, focal, comparison, sex)
 }
@@ -436,8 +431,8 @@ const renderMap = (
   mapFeatures: MapFeature[],
   focal: string,
   comparison: string,
-  selected: string[],
   includedCountries: Set<string>,
+  comparisonIncludedCountries: Set<string>,
   endpointDirections: Map<string, Set<Corridor['direction']>>,
   corridors: Corridor[],
   year: number,
@@ -449,14 +444,16 @@ const renderMap = (
   mapNames: Set<string>,
 ) => {
   const isComparing = comparison !== 'None' && comparison !== focal && focal !== 'World'
+  const dataFocal = getDataPlaceName(focal)
+  const dataComparison = getDataPlaceName(comparison)
   const summaryInbound = isComparing
     ? snapshot
-        .filter((d) => d.Destination === focal && d.Origin === comparison)
+        .filter((d) => d.Destination === dataFocal && d.Origin === dataComparison)
         .reduce((sum, d) => sum + d['Migrant Stock'], 0)
     : inbound
   const summaryOutbound = isComparing
     ? snapshot
-        .filter((d) => d.Destination === comparison && d.Origin === focal)
+        .filter((d) => d.Destination === dataComparison && d.Origin === dataFocal)
         .reduce((sum, d) => sum + d['Migrant Stock'], 0)
     : outbound
 
@@ -548,7 +545,8 @@ const renderMap = (
             ? 'endpoint-both'
             : endpointTypes.has('Immigration') ? 'endpoint-immigration' : 'endpoint-emigration'
           : ''
-        return `country ${selected.includes(name) ? 'selected' : ''} ${includedCountries.has(name) ? 'included' : ''} ${endpointClass}`
+        const selectedClass = name === focal ? 'selected' : name === comparison ? 'comparison-selected' : ''
+        return `country ${selectedClass} ${includedCountries.has(name) ? 'included' : ''} ${comparisonIncludedCountries.has(name) ? 'comparison-included' : ''} ${endpointClass}`
       })
       .attr('data-name', (d) => d.properties.name ?? '')
       .attr('d', path)
@@ -616,10 +614,11 @@ const renderMap = (
     }
 
     corridors.forEach((corridor) => {
-      const target = points.get(corridor.country)
       const targetFeature = mapFeatures.find((feature) => feature.properties.name === corridor.country)
-      if (!target || !targetFeature) return
-      const targetGeo = getCountryCoordinates(targetFeature)
+      const targetGeo = targetFeature ? getCountryCoordinates(targetFeature) : locationCoordinates[corridor.country]
+      if (!targetGeo) return
+      const target = targetFeature ? points.get(corridor.country) : projection(targetGeo) as [number, number]
+      if (!target) return
       const midpoint = d3.geoInterpolate(focus, targetGeo)(0.5)
       const longitudeDelta = targetGeo[0] - focus[0]
       const latitudeDelta = targetGeo[1] - focus[1]
@@ -743,8 +742,8 @@ const renderRanking = (
       // Female / Male split calculation for corridor
       const femaleRecord = records.find((r) => r.Year === year && r.Sex === 'Female' && (
         section.direction === 'Immigration'
-          ? r.Destination === focal && r.Origin === d.country
-          : r.Origin === focal && r.Destination === d.country
+          ? r.Destination === getDataPlaceName(focal) && r.Origin === getDataPlaceName(d.country)
+          : r.Origin === getDataPlaceName(focal) && r.Destination === getDataPlaceName(d.country)
       ))
       const femalePct = femaleRecord && d.value > 0 ? Math.round((femaleRecord['Migrant Stock'] / d.value) * 100) : null
       const genderBadge = sex === 'Both sexes' && femalePct !== null
@@ -817,8 +816,8 @@ const renderTrend = (records: MigrationRecord[], focal: string, comparison: stri
       ? records.find((d) => d.Destination === 'World' && d.Origin === 'World' && d.Year === year && d.Sex === sex)?.['Migrant Stock'] ?? 0
       : records.find((d) => (
         direction === 'Immigration'
-          ? d.Destination === country && d.Origin === 'World'
-          : d.Destination === 'World' && d.Origin === country
+          ? d.Destination === getDataPlaceName(country) && d.Origin === 'World'
+          : d.Destination === 'World' && d.Origin === getDataPlaceName(country)
       ) && d.Year === year && d.Sex === sex)?.['Migrant Stock'] ?? 0,
   }))
   const isComparison = comparison !== 'None'
@@ -865,13 +864,25 @@ const renderTrend = (records: MigrationRecord[], focal: string, comparison: stri
 loadData().then(({ records, map }) => {
   const mapNames = new Set(map.flatMap((d) => d.properties.name ? [d.properties.name] : []))
   const allNames = [...new Set(records.flatMap((d) => [d.Destination, d.Origin]))]
-  const countries = allNames.filter((name) => isPhysicalPlace(name, mapNames)).sort()
+  const recordNameByCode = new Map<string, string>()
+  records.forEach((record) => {
+    recordNameByCode.set(record['Destination Code'], record.Destination)
+    recordNameByCode.set(record['Origin Code'], record.Origin)
+  })
+  countryDataNames = Object.fromEntries(map.flatMap((mapFeature) => {
+    const mapName = mapFeature.properties.name
+    const dataName = mapFeature.id === undefined ? undefined : recordNameByCode.get(String(mapFeature.id))
+    return mapName && dataName ? [[mapName, dataName]] : []
+  }))
+  const countries = [...mapNames]
+    .filter((name) => allNames.includes(getDataPlaceName(name)))
+    .sort()
   const optionsForLevel = (level: LocationLevel) => {
     if (level === 'World') return ['World']
     if (level === 'Country') return countries
     if (level === 'Region') return regions
     if (level === 'Continent') return continents
-    return developmentGroups
+    return []
   }
 
   const updatePlaceOptions = (targetFocal?: string) => {

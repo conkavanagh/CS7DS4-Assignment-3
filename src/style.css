@@ -443,6 +443,12 @@ select, input[type='number'] {
   stroke-width: 1px;
 }
 
+.country.comparison-included {
+  fill: #d8c9ef;
+  stroke: #8d72bd;
+  stroke-width: 1px;
+}
+
 .country.endpoint-immigration {
   fill: #f9c4ad;
   stroke: #d97752;
@@ -464,6 +470,12 @@ select, input[type='number'] {
 .country.selected {
   fill: #bcb8e4;
   stroke: #6f65a8;
+  stroke-width: 1.5px;
+}
+
+.country.comparison-selected {
+  fill: #f6c26b;
+  stroke: #a96718;
   stroke-width: 1.5px;
 }
 
