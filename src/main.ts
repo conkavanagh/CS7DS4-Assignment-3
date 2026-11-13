@@ -38,6 +38,14 @@ const colours = { immigration: '#f08a5d', emigration: '#2f80ed' }
 const formatNumber = d3.format(',.3~s')
 const formatExact = d3.format(',.0f')
 const continents = ['Africa', 'Asia', 'Europe', 'Latin America and the Caribbean', 'North America', 'Oceania']
+const dataPlaceNames: Record<string, string> = {
+  Africa: 'AFRICA',
+  Asia: 'ASIA',
+  Europe: 'EUROPE',
+  'Latin America and the Caribbean': 'LATIN AMERICA AND THE CARIBBEAN',
+  'North America': 'NORTHERN AMERICA',
+  Oceania: 'OCEANIA',
+}
 const regions = ['Australia/New Zealand', 'Caribbean', 'Central America', 'Central Asia', 'Eastern Africa', 'Eastern Asia', 'Eastern Europe', 'Middle Africa', 'Northern Africa', 'Northern America', 'Northern Europe', 'Oceania (excluding Australia and New Zealand)', 'South America', 'South-Eastern Asia', 'Southern Africa', 'Southern Asia', 'Southern Europe', 'Western Africa', 'Western Asia', 'Western Europe']
 const developmentGroups = ['High-income countries', 'Low-income countries', 'Lower-middle-income countries', 'Upper-middle-income countries', 'Low-and-Lower-middle-income countries', 'High-and-upper-middle-income countries', 'More developed regions', 'Less developed regions', 'Least developed countries', 'Less developed regions, excluding China', 'Less developed regions, excluding least developed countries']
 const countryCoordinates: Record<string, [number, number]> = {
@@ -125,6 +133,7 @@ const getIncludedCountries = (focal: string, mapFeatures: MapFeature[]): Set<str
 }
 
 const isOutsideSelectedAggregate = (country: string, focal: string) => !locationMembers[focal]?.has(country)
+const getDataPlaceName = (place: string) => dataPlaceNames[place] ?? place
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <main class="dashboard">
@@ -246,13 +255,14 @@ const getCorridors = (records: MigrationRecord[], focal: string, year: number, s
       .slice(0, 15)
       .map((d) => ({ country: d.Origin, value: d['Migrant Stock'], direction: 'Immigration' }))
   }
+  const dataFocal = getDataPlaceName(focal)
   const inbound = direction === 'Emigration' ? [] : records
-    .filter((d) => d.Destination === focal && isPhysicalPlace(d.Origin, mapNames) && isOutsideSelectedAggregate(d.Origin, focal) && d.Year === year && d.Sex === sex)
+    .filter((d) => d.Destination === dataFocal && isPhysicalPlace(d.Origin, mapNames) && isOutsideSelectedAggregate(d.Origin, focal) && d.Year === year && d.Sex === sex)
     .sort((a, b) => b['Migrant Stock'] - a['Migrant Stock'])
     .slice(0, 5)
     .map((d, index) => ({ country: d.Origin, value: d['Migrant Stock'], direction: 'Immigration' as const, rank: index + 1 }))
   const outbound = direction === 'Immigration' ? [] : records
-    .filter((d) => d.Origin === focal && isPhysicalPlace(d.Destination, mapNames) && isOutsideSelectedAggregate(d.Destination, focal) && d.Year === year && d.Sex === sex)
+    .filter((d) => d.Origin === dataFocal && isPhysicalPlace(d.Destination, mapNames) && isOutsideSelectedAggregate(d.Destination, focal) && d.Year === year && d.Sex === sex)
     .sort((a, b) => b['Migrant Stock'] - a['Migrant Stock'])
     .slice(0, 5)
     .map((d, index) => ({ country: d.Destination, value: d['Migrant Stock'], direction: 'Emigration' as const, rank: index + 1 }))
@@ -277,13 +287,14 @@ const getAllVisibleCorridors = (records: MigrationRecord[], focal: string, year:
       .filter((d) => d.Destination === 'World' && isPhysicalPlace(d.Origin, mapNames) && d.Year === year && d.Sex === sex)
       .map((d) => ({ country: d.Origin, value: d['Migrant Stock'], direction: 'Immigration' as const }))
   }
+  const dataFocal = getDataPlaceName(focal)
   const inbound = direction === 'Emigration' ? [] : records
-    .filter((d) => d.Destination === focal && isPhysicalPlace(d.Origin, mapNames) && isOutsideSelectedAggregate(d.Origin, focal) && d.Year === year && d.Sex === sex)
+    .filter((d) => d.Destination === dataFocal && isPhysicalPlace(d.Origin, mapNames) && isOutsideSelectedAggregate(d.Origin, focal) && d.Year === year && d.Sex === sex)
     .sort((a, b) => b['Migrant Stock'] - a['Migrant Stock'])
     .slice(0, connectionLimit)
     .map((d) => ({ country: d.Origin, value: d['Migrant Stock'], direction: 'Immigration' as const }))
   const outbound = direction === 'Immigration' ? [] : records
-    .filter((d) => d.Origin === focal && isPhysicalPlace(d.Destination, mapNames) && isOutsideSelectedAggregate(d.Destination, focal) && d.Year === year && d.Sex === sex)
+    .filter((d) => d.Origin === dataFocal && isPhysicalPlace(d.Destination, mapNames) && isOutsideSelectedAggregate(d.Destination, focal) && d.Year === year && d.Sex === sex)
     .sort((a, b) => b['Migrant Stock'] - a['Migrant Stock'])
     .slice(0, connectionLimit)
     .map((d) => ({ country: d.Destination, value: d['Migrant Stock'], direction: 'Emigration' as const }))
