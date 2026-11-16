@@ -58,7 +58,7 @@ h2 {
   color: #77766f;
   margin-top: 10px;
   font-size: 13.5px;
-  max-width: 580px;
+  max-width: 680px;
 }
 
 .legend {
@@ -87,17 +87,49 @@ h2 {
 .dot.emigration { background: #2f80ed; }
 
 .controls {
-  display: grid;
-  grid-template-columns: 1fr 1.2fr 1.2fr 1.05fr 3.4fr 2.6fr 1.05fr;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 14px 16px;
   background: #fff;
   border: 1px solid #d8d6cf;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
-.controls.world-controls {
-  grid-template-columns: 1fr 1.25fr 3.4fr 2.6fr 1fr;
+.controls-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.controls-row-top {
+  flex-wrap: wrap;
+}
+
+.controls-row-top > label {
+  flex: 1 1 140px;
+  min-width: 110px;
+}
+
+.controls-row-bottom {
+  display: flex;
+  gap: 14px;
+  align-items: flex-end;
+  border-top: 1px solid #edf0f5;
+  padding-top: 10px;
+}
+
+.controls-row-bottom > .year-control {
+  flex: 2;
+}
+
+.controls-row-bottom > .direction-control {
+  flex: 1;
+}
+
+.controls.world-controls .controls-row-top > #comparison-control,
+.controls.world-controls .controls-row-top > #connection-limit-control {
+  display: none;
 }
 
 .controls [hidden] {
@@ -298,7 +330,7 @@ select, input[type='number'] {
 }
 
 .map {
-  min-height: 470px;
+  min-height: 520px;
   position: relative;
 }
 
@@ -777,8 +809,10 @@ footer {
 @media (max-width: 600px) {
   .masthead { display: block; }
   .legend { margin-top: 16px; }
-  .controls, .kpis { grid-template-columns: 1fr 1fr; }
-  .controls label:first-child, .controls label:nth-child(2), .controls label:nth-child(3) { grid-column: span 2; }
+  .controls-row { flex-direction: column; }
+  .controls-row-top > label { flex: 1 1 100%; }
+  .controls-row-bottom { flex-direction: column; }
+  .kpis { grid-template-columns: 1fr 1fr; }
   footer { display: block; }
   footer span { display: block; margin-top: 5px; }
 }

@@ -88,7 +88,7 @@ const locationMembers: Record<string, Set<string>> = {
   Europe: new Set(['Albania', 'Andorra', 'Austria', 'Belarus', 'Belgium', 'Bosnia and Herz.', 'Bulgaria', 'Croatia', 'Czechia', 'Denmark', 'Estonia', 'Finland', 'France', 'Germany', 'Greece', 'Hungary', 'Iceland', 'Ireland', 'Italy', 'Kosovo', 'Latvia', 'Lithuania', 'Luxembourg', 'Macedonia', 'Malta', 'Moldova', 'Montenegro', 'Netherlands', 'Norway', 'Poland', 'Portugal', 'Romania', 'Russia', 'Serbia', 'Slovakia', 'Slovenia', 'Spain', 'Sweden', 'Switzerland', 'Ukraine', 'United Kingdom']),
   'Latin America and the Caribbean': new Set(['Argentina', 'Bahamas', 'Belize', 'Bolivia', 'Brazil', 'Chile', 'Colombia', 'Costa Rica', 'Cuba', 'Dominican Rep.', 'Ecuador', 'El Salvador', 'Guatemala', 'Guyana', 'Haiti', 'Honduras', 'Jamaica', 'Mexico', 'Nicaragua', 'Panama', 'Paraguay', 'Peru', 'Puerto Rico', 'Suriname', 'Trinidad and Tobago', 'Uruguay', 'Venezuela']),
   'North America': new Set(['Canada', 'Greenland', 'United States of America']),
-  OCEANIA: new Set(['Australia', 'Fiji', 'New Caledonia', 'New Zealand', 'Papua New Guinea', 'Solomon Is.', 'Vanuatu']),
+  Oceania: new Set(['Australia', 'Fiji', 'New Caledonia', 'New Zealand', 'Papua New Guinea', 'Solomon Is.', 'Vanuatu']),
   Caribbean: new Set(['Bahamas', 'Cuba', 'Dominican Rep.', 'Haiti', 'Jamaica', 'Puerto Rico', 'Trinidad and Tobago']),
   'Australia/New Zealand': new Set(['Australia', 'New Zealand']),
   'Central America': new Set(['Belize', 'Costa Rica', 'El Salvador', 'Guatemala', 'Honduras', 'Mexico', 'Nicaragua', 'Panama']),
@@ -137,30 +137,34 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <div class="legend"><span><i class="dot immigration"></i>Immigration</span><span><i class="dot emigration"></i>Emigration</span></div>
     </header>
     <section class="controls" aria-label="Dashboard controls">
-      <label>Geographic level<select id="level"><option>World</option><option>Country</option><option>Region</option><option>Continent</option></select></label>
-      <label>Focal place<select id="focal"></select></label>
-      <label id="comparison-control">Compare with<select id="comparison"></select></label>
-      <label id="connection-limit-control">Lines per direction<input id="connection-limit" type="number" min="1" max="200" step="1" value="10" inputmode="numeric"></label>
-      <div class="button-control year-control">
-        <span class="control-label">Snapshot year</span>
-        <div class="year-segmented-container">
-          <button id="play-years" type="button" class="play-btn" title="Animate through 1990-2024">▶ Play</button>
-          <div class="segmented" id="year-buttons" role="group" aria-label="Snapshot year">
-            ${years.map((year) => `<button type="button" data-year="${year}" class="${year === 2024 ? 'active' : ''}">${year}</button>`).join('')}
+      <div class="controls-row controls-row-top">
+        <label>Geographic level<select id="level"><option>World</option><option>Country</option><option>Region</option><option>Continent</option></select></label>
+        <label>Focal place<select id="focal"></select></label>
+        <label id="comparison-control">Compare with<select id="comparison"></select></label>
+        <label id="connection-limit-control">Lines per direction<input id="connection-limit" type="number" min="1" max="200" step="1" value="10" inputmode="numeric"></label>
+        <label>Sex<select id="sex"><option>Both sexes</option><option>Male</option><option>Female</option></select></label>
+      </div>
+      <div class="controls-row controls-row-bottom">
+        <div class="button-control year-control">
+          <span class="control-label">Snapshot year</span>
+          <div class="year-segmented-container">
+            <button id="play-years" type="button" class="play-btn" title="Animate through 1990–2024">▶ Play</button>
+            <div class="segmented" id="year-buttons" role="group" aria-label="Snapshot year">
+              ${years.map((year) => `<button type="button" data-year="${year}" class="${year === 2024 ? 'active' : ''}">${year}</button>`).join('')}
+            </div>
           </div>
+          <select id="year" class="state-select" aria-hidden="true">${years.map((year) => `<option>${year}</option>`).join('')}</select>
         </div>
-        <select id="year" class="state-select" aria-hidden="true">${years.map((year) => `<option>${year}</option>`).join('')}</select>
-      </div>
-      <div class="button-control direction-control">
-        <span class="control-label">Direction</span>
-        <div class="segmented" id="direction-buttons" role="group" aria-label="Direction">
-          <button type="button" data-direction="Both" class="active">Both</button>
-          <button type="button" data-direction="Emigration">Emigration</button>
-          <button type="button" data-direction="Immigration">Immigration</button>
+        <div class="button-control direction-control">
+          <span class="control-label">Direction</span>
+          <div class="segmented" id="direction-buttons" role="group" aria-label="Direction">
+            <button type="button" data-direction="Both" class="active">Both</button>
+            <button type="button" data-direction="Emigration">Emigration</button>
+            <button type="button" data-direction="Immigration">Immigration</button>
+          </div>
+          <select id="direction" class="state-select" aria-hidden="true"><option>Both</option><option>Emigration</option><option>Immigration</option></select>
         </div>
-        <select id="direction" class="state-select" aria-hidden="true"><option>Both</option><option>Emigration</option><option>Immigration</option></select>
       </div>
-      <label>Sex<select id="sex"><option>Both sexes</option><option>Male</option><option>Female</option></select></label>
     </section>
     <section class="kpis" id="kpis"></section>
     <section class="content-grid">
@@ -243,7 +247,7 @@ const getCorridors = (records: MigrationRecord[], focal: string, year: number, s
     return records
       .filter((d) => d.Destination === 'World' && isPhysicalPlace(d.Origin, mapNames) && d.Year === year && d.Sex === sex)
       .sort((a, b) => b['Migrant Stock'] - a['Migrant Stock'])
-      .slice(0, 15)
+      .slice(0, 10)
       .map((d) => ({ country: d.Origin, value: d['Migrant Stock'], direction: 'Immigration' }))
   }
   const dataFocal = getDataPlaceName(focal)
@@ -379,24 +383,25 @@ const render = (records: MigrationRecord[], mapFeatures: MapFeature[], mapNames:
     if (mapNames.has(focal)) addEndpoint(focal, corridor.direction)
   })
 
+  const dataFocal = getDataPlaceName(focal)
   const total = (destination: string, origin: string) => snapshot
     .filter((d) => d.Destination === destination && d.Origin === origin)
     .reduce((sum, d) => sum + d['Migrant Stock'], 0)
-  const inbound = focal === 'World' ? total('World', 'World') : total(focal, 'World')
-  const outbound = focal === 'World' ? total('World', 'World') : total('World', focal)
+  const inbound = focal === 'World' ? total('World', 'World') : total(dataFocal, 'World')
+  const outbound = focal === 'World' ? total('World', 'World') : total('World', dataFocal)
 
   // Derived attribute: Net migrant stock
   const netStock = inbound - outbound
   const netFormatted = (netStock > 0 ? '+' : '') + formatNumber(netStock)
-  const netStatus = focal === 'World' ? 'Global net: 0' : (netStock >= 0 ? 'Net destination (+)' : 'Net origin (−)')
+  const netStatus = focal === 'World' ? 'Global net: 0' : (netStock >= 0 ? 'Net destination (+)' : 'Net origin (-)')
   const netClass = netStock > 0 ? 'net-positive' : (netStock < 0 ? 'net-negative' : '')
 
   // Female share calculation
   const totalFemale = (destination: string, origin: string) => snapshotFemale
     .filter((d) => d.Destination === destination && d.Origin === origin)
     .reduce((sum, d) => sum + d['Migrant Stock'], 0)
-  const inboundFemale = focal === 'World' ? totalFemale('World', 'World') : totalFemale(focal, 'World')
-  const outboundFemale = focal === 'World' ? totalFemale('World', 'World') : totalFemale('World', focal)
+  const inboundFemale = focal === 'World' ? totalFemale('World', 'World') : totalFemale(dataFocal, 'World')
+  const outboundFemale = focal === 'World' ? totalFemale('World', 'World') : totalFemale('World', dataFocal)
   const femaleInboundPct = inbound > 0 ? Math.round((inboundFemale / inbound) * 100) : null
   const femaleOutboundPct = outbound > 0 ? Math.round((outboundFemale / outbound) * 100) : null
   const femaleInLabel = sex === 'Both sexes' && femaleInboundPct !== null ? ` · ♀ ${femaleInboundPct}% female` : ''
@@ -553,15 +558,17 @@ const renderMap = (
       .on('mouseenter', (event: MouseEvent, d) => {
         const name = d.properties.name ?? ''
         if (!name) return
-        const inVal = snapshot.find((r) => r.Destination === name && r.Origin === 'World')?.['Migrant Stock'] ?? 0
-        const outVal = snapshot.find((r) => r.Destination === 'World' && r.Origin === name)?.['Migrant Stock'] ?? 0
+        const dataName = getDataPlaceName(name)
+        const inVal = snapshot.find((r) => r.Destination === dataName && r.Origin === 'World')?.['Migrant Stock'] ?? 0
+        const outVal = snapshot.find((r) => r.Destination === 'World' && r.Origin === dataName)?.['Migrant Stock'] ?? 0
         showTooltip(event, `<strong>${name}</strong><span>${year} · ${sex}</span><div style="margin-top:4px;font-size:11px;">Immigrants: <b>${formatExact(inVal)}</b><br/>Emigrants: <b>${formatExact(outVal)}</b></div><small style="color:#a0aec0;font-size:9px;margin-top:4px;display:block;">Click to focus · Shift+Click to compare</small>`)
       })
       .on('mousemove', (event: MouseEvent, d) => {
         const name = d.properties.name ?? ''
         if (!name) return
-        const inVal = snapshot.find((r) => r.Destination === name && r.Origin === 'World')?.['Migrant Stock'] ?? 0
-        const outVal = snapshot.find((r) => r.Destination === 'World' && r.Origin === name)?.['Migrant Stock'] ?? 0
+        const dataName = getDataPlaceName(name)
+        const inVal = snapshot.find((r) => r.Destination === dataName && r.Origin === 'World')?.['Migrant Stock'] ?? 0
+        const outVal = snapshot.find((r) => r.Destination === 'World' && r.Origin === dataName)?.['Migrant Stock'] ?? 0
         showTooltip(event, `<strong>${name}</strong><span>${year} · ${sex}</span><div style="margin-top:4px;font-size:11px;">Immigrants: <b>${formatExact(inVal)}</b><br/>Emigrants: <b>${formatExact(outVal)}</b></div><small style="color:#a0aec0;font-size:9px;margin-top:4px;display:block;">Click to focus · Shift+Click to compare</small>`)
       })
       .on('mouseleave', hideTooltip)
@@ -877,12 +884,52 @@ loadData().then(({ records, map }) => {
   const countries = [...mapNames]
     .filter((name) => allNames.includes(getDataPlaceName(name)))
     .sort()
+
+  const partnerPlaces = new Map<string, Set<string>>()
+  records.forEach((record) => {
+    if (record['Migrant Stock'] > 0) {
+      const dest = record.Destination
+      const orig = record.Origin
+      if (!partnerPlaces.has(dest)) partnerPlaces.set(dest, new Set())
+      if (!partnerPlaces.has(orig)) partnerPlaces.set(orig, new Set())
+      partnerPlaces.get(dest)!.add(orig)
+      partnerPlaces.get(orig)!.add(dest)
+    }
+  })
+
   const optionsForLevel = (level: LocationLevel) => {
     if (level === 'World') return ['World']
     if (level === 'Country') return countries
     if (level === 'Region') return regions
     if (level === 'Continent') return continents
     return []
+  }
+
+  const updateComparisonOptions = (preserveCurrent = false) => {
+    const level = levelSelect.value as LocationLevel
+    if (level === 'World') {
+      comparisonSelect.innerHTML = '<option value="None">None</option>'
+      comparisonSelect.value = 'None'
+      return
+    }
+
+    const currentFocal = focalSelect.value
+    const dataFocal = getDataPlaceName(currentFocal)
+    const validDataPartners = partnerPlaces.get(dataFocal) ?? new Set<string>()
+    const options = optionsForLevel(level)
+
+    const validOptions = options.filter(
+      (place) => place !== currentFocal && validDataPartners.has(getDataPlaceName(place))
+    )
+
+    const prevComparison = comparisonSelect.value
+    comparisonSelect.innerHTML = '<option value="None">None</option>' + validOptions.map((place) => `<option value="${place}">${place}</option>`).join('')
+
+    if (preserveCurrent && prevComparison !== 'None' && validOptions.includes(prevComparison)) {
+      comparisonSelect.value = prevComparison
+    } else {
+      comparisonSelect.value = 'None'
+    }
   }
 
   const updatePlaceOptions = (targetFocal?: string) => {
@@ -893,11 +940,8 @@ loadData().then(({ records, map }) => {
     comparisonControl.hidden = isWorld
     connectionLimitControl.hidden = isWorld
     focalSelect.innerHTML = options.map((place) => `<option value="${place}">${place}</option>`).join('')
-    comparisonSelect.innerHTML = level === 'World'
-      ? '<option value="None">None</option>'
-      : '<option value="None">None</option>' + options.map((place) => `<option value="${place}">${place}</option>`).join('')
     focalSelect.value = targetFocal && options.includes(targetFocal) ? targetFocal : options[0]
-    comparisonSelect.value = 'None'
+    updateComparisonOptions(false)
     render(records, map, mapNames)
   }
 
@@ -906,6 +950,10 @@ loadData().then(({ records, map }) => {
   refreshDashboardFn = refreshDashboard
 
   levelSelect.addEventListener('change', () => updatePlaceOptions())
+  focalSelect.addEventListener('change', () => {
+    updateComparisonOptions(false)
+    refreshDashboard()
+  })
 
   // Projection toggle listeners
   d3.select('#proj-globe').on('click', () => {
@@ -972,7 +1020,7 @@ loadData().then(({ records, map }) => {
     render(records, map, mapNames)
   })
 
-  ;[focalSelect, comparisonSelect, yearSelect, directionSelect, sexSelect, connectionLimitInput].forEach((control) => {
+  ;[comparisonSelect, yearSelect, directionSelect, sexSelect, connectionLimitInput].forEach((control) => {
     control.addEventListener('change', refreshDashboard)
     control.addEventListener('input', refreshDashboard)
   })
