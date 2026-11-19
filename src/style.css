@@ -673,15 +673,15 @@ select, input[type='number'] {
 }
 
 .bar-track {
-  height: 5px;
+  height: 12px;
   background: #edf0f5;
-  border-radius: 4px;
+  border-radius: 2px;
   overflow: hidden;
 }
 
 .bar-fill {
   height: 100%;
-  border-radius: 4px;
+  border-radius: 2px;
   transition: width .35s cubic-bezier(0.4, 0, 0.2, 1);
 }
 

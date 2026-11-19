@@ -757,8 +757,14 @@ const renderRanking = (
         ? `<span class="gender-tag" title="Female: ${femalePct}%, Male: ${100 - femalePct}%">♀${femalePct}% ♂${100 - femalePct}%</span>`
         : ''
 
+      const tooltipText = focal === 'World'
+        ? `${d.country} (click to focus)`
+        : d.comparison
+          ? `${d.country} (click to remove comparison)`
+          : `${d.country} (click to compare with ${focal}, shift-click to focus)`
+
       body.append('div').attr('class', 'rank-meta').html(`
-        <span class="rank-country-label" title="${d.country} (click to focus, shift-click to compare)">
+        <span class="rank-country-label" title="${tooltipText}">
           ${d.country}${d.comparison ? ' <em>comparison</em>' : ''}${genderBadge}
         </span>
         <b style="color:${d.direction === 'Immigration' ? colours.immigration : colours.emigration}">${formatExact(d.value)}</b>
@@ -787,12 +793,29 @@ const renderRanking = (
         d3.selectAll('path.country').classed('highlighted', false)
       })
       row.on('click', (event: MouseEvent) => {
+        if (focal === 'World') {
+          if (mapNames.has(d.country)) {
+            levelSelect.value = 'Country'
+            updatePlaceOptionsFn(d.country)
+          }
+          return
+        }
+
         if (event.shiftKey) {
-          comparisonSelect.value = d.country
+          if (mapNames.has(d.country)) {
+            levelSelect.value = 'Country'
+            updatePlaceOptionsFn(d.country)
+          }
+        } else {
+          if (comparisonSelect.value === d.country) {
+            comparisonSelect.value = 'None'
+          } else {
+            const hasOption = Array.from(comparisonSelect.options).some((o) => o.value === d.country)
+            if (hasOption) {
+              comparisonSelect.value = d.country
+            }
+          }
           refreshDashboardFn()
-        } else if (mapNames.has(d.country)) {
-          levelSelect.value = 'Country'
-          updatePlaceOptionsFn(d.country)
         }
       })
     })
