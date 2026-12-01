@@ -269,7 +269,7 @@ select, input[type='number'] {
 .kpi span {
   display: block;
   color: #748098;
-  font-size: 9.5px;
+  font-size: 10.5px;
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -279,7 +279,7 @@ select, input[type='number'] {
 .kpi small {
   display: block;
   color: #748098;
-  font-size: 9.5px;
+  font-size: 10.5px;
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;

@@ -210,7 +210,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <section class="kpis" id="kpis"></section>
         <article class="panel map-panel">
           <div class="panel-heading">
-            <div><p class="eyebrow" id="map-heading-eyebrow">Connection Globe</p></div>
+            <div><h2 id="map-heading-eyebrow">Connection Globe</h2></div>
             <div class="map-heading-controls">
               <div class="segmented proj-segmented" role="group" aria-label="Map projection">
                 <button id="proj-globe" class="proj-btn active" type="button" title="3D Orthographic Globe">Globe</button>
@@ -226,7 +226,6 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <article class="panel ranking-panel">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">Ranked Corridors</p>
               <h2 id="ranking-title">Largest connections</h2>
             </div>
             <span class="hint" id="ranking-hint">Stock · ${years[years.length - 1]}</span>
@@ -236,7 +235,6 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <article class="panel trend-panel">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">Change Over Time</p>
               <h2 id="trend-title">Migration stock trend</h2>
             </div>
             <div class="trend-heading-controls">
@@ -1181,7 +1179,7 @@ loadData().then(({ records, map }) => {
       projectionMode = 'globe'
       d3.select('#proj-globe').classed('active', true)
       d3.select('#proj-flat').classed('active', false)
-      d3.select('#map-heading-eyebrow').text('CONNECTION GLOBE')
+      d3.select('#map-heading-eyebrow').text('Connection Globe')
       refreshDashboard()
     }
   })
@@ -1190,7 +1188,7 @@ loadData().then(({ records, map }) => {
       projectionMode = 'flat'
       d3.select('#proj-flat').classed('active', true)
       d3.select('#proj-globe').classed('active', false)
-      d3.select('#map-heading-eyebrow').text('GLOBAL CONNECTION MAP')
+      d3.select('#map-heading-eyebrow').text('Global Connection Map')
       refreshDashboard()
     }
   })
