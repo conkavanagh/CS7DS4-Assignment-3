@@ -35,6 +35,7 @@ type RankingSection = { title: string; direction: Corridor['direction']; items: 
 type TrendSeries = { name: string; values: { year: number; value: number }[]; colour: string; axis: 'left' | 'right' }
 
 const years = [1990, 1995, 2000, 2005, 2010, 2015, 2020, 2024]
+const rankingLimit = 10
 const colours = { immigration: '#cf4e16', emigration: '#1056b2' }
 const formatNumber = d3.format(',.3~s')
 const formatExact = d3.format(',.0f')
@@ -181,7 +182,10 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
           <div class="controls-row controls-row-top">
             <label>Geographic level<select id="level"><option>World</option><option>Country</option><option>Region</option><option>Continent</option></select></label>
             <label>Focal place<select id="focal"></select></label>
-            <label id="comparison-control">Compare with<select id="comparison"></select></label>
+            <div id="comparison-control" class="comparison-control">
+              <label for="comparison">Compare with<select id="comparison"></select></label>
+              <button id="swap-comparison" class="swap-button" type="button" title="Swap focal and comparison places" aria-label="Swap focal and comparison places">⇄</button>
+            </div>
             <label id="connection-limit-control">Lines per direction<input id="connection-limit" type="number" min="1" max="200" step="1" value="5" inputmode="numeric"></label>
             <label>Sex<select id="sex"><option>Both sexes</option><option>Male</option><option>Female</option></select></label>
           </div>
@@ -256,7 +260,8 @@ const focalSelect = document.querySelector<HTMLSelectElement>('#focal')!
 const levelSelect = document.querySelector<HTMLSelectElement>('#level')!
 const controls = document.querySelector<HTMLElement>('.controls')!
 const comparisonSelect = document.querySelector<HTMLSelectElement>('#comparison')!
-const comparisonControl = document.querySelector<HTMLLabelElement>('#comparison-control')!
+const comparisonControl = document.querySelector<HTMLElement>('#comparison-control')!
+const swapComparisonButton = document.querySelector<HTMLButtonElement>('#swap-comparison')!
 const connectionLimitControl = document.querySelector<HTMLLabelElement>('#connection-limit-control')!
 const connectionLimitInput = document.querySelector<HTMLInputElement>('#connection-limit')!
 const yearSelect = document.querySelector<HTMLSelectElement>('#year')!
@@ -291,12 +296,12 @@ const getCorridors = (records: MigrationRecord[], focal: string, year: number, s
     const destinations = direction === 'Emigration' ? [] : records
       .filter((d) => d.Origin === 'World' && d.Destination !== 'World' && isPhysicalPlace(d.Destination, mapNames) && d.Year === year && d.Sex === sex)
       .sort((a, b) => b['Migrant Stock'] - a['Migrant Stock'])
-      .slice(0, direction === 'Both' ? 5 : 10)
+      .slice(0, rankingLimit)
       .map((d, index) => ({ country: getMapPlaceName(d.Destination), value: d['Migrant Stock'], direction: 'Immigration' as const, rank: index + 1 }))
     const origins = direction === 'Immigration' ? [] : records
       .filter((d) => d.Destination === 'World' && d.Origin !== 'World' && isPhysicalPlace(d.Origin, mapNames) && d.Year === year && d.Sex === sex)
       .sort((a, b) => b['Migrant Stock'] - a['Migrant Stock'])
-      .slice(0, direction === 'Both' ? 5 : 10)
+      .slice(0, rankingLimit)
       .map((d, index) => ({ country: getMapPlaceName(d.Origin), value: d['Migrant Stock'], direction: 'Emigration' as const, rank: index + 1 }))
     return [...destinations, ...origins]
   }
@@ -304,12 +309,12 @@ const getCorridors = (records: MigrationRecord[], focal: string, year: number, s
   const inbound = direction === 'Emigration' ? [] : records
     .filter((d) => d.Destination === dataFocal && isPhysicalPlace(d.Origin, mapNames) && isOutsideSelectedAggregate(getMapPlaceName(d.Origin), focal) && d.Year === year && d.Sex === sex)
     .sort((a, b) => b['Migrant Stock'] - a['Migrant Stock'])
-    .slice(0, 5)
+    .slice(0, rankingLimit)
     .map((d, index) => ({ country: getMapPlaceName(d.Origin), value: d['Migrant Stock'], direction: 'Immigration' as const, rank: index + 1 }))
   const outbound = direction === 'Immigration' ? [] : records
     .filter((d) => d.Origin === dataFocal && isPhysicalPlace(d.Destination, mapNames) && isOutsideSelectedAggregate(getMapPlaceName(d.Destination), focal) && d.Year === year && d.Sex === sex)
     .sort((a, b) => b['Migrant Stock'] - a['Migrant Stock'])
-    .slice(0, 5)
+    .slice(0, rankingLimit)
     .map((d, index) => ({ country: getMapPlaceName(d.Destination), value: d['Migrant Stock'], direction: 'Emigration' as const, rank: index + 1 }))
   return [...inbound, ...outbound].sort((a, b) => b.value - a.value)
 }
@@ -385,8 +390,8 @@ const getRankingSections = (records: MigrationRecord[], focal: string, compariso
     { title: `People from ${getShortPlaceName(focal)} live abroad`, direction: 'Emigration' as const },
     { title: `People in ${getShortPlaceName(focal)} come from`, direction: 'Immigration' as const },
   ]) {
-    let items = all.filter((item) => item.direction === section.direction).slice(0, 5)
-    if (comparison !== 'None') {
+    let items = all.filter((item) => item.direction === section.direction).slice(0, rankingLimit)
+    if (comparison !== 'None' && (direction === 'Both' || direction === section.direction)) {
       const dataFocal = getDataPlaceName(focal)
       const dataComparison = getDataPlaceName(comparison)
       const comparisonItem = records
@@ -411,10 +416,13 @@ const getRankingSections = (records: MigrationRecord[], focal: string, compariso
           return { country: comparison, value: d['Migrant Stock'], direction: section.direction, comparison: true, rank }
         })
         .at(0)
-      if (comparisonItem && !items.some((item) => item.country === comparison)) {
-        items = [...items, comparisonItem]
-      } else {
-        items = items.map((item) => ({ ...item, comparison: item.country === comparison }))
+      if (comparisonItem) {
+        const comparisonIndex = items.findIndex((item) => item.country === comparison)
+        if (comparisonIndex === -1) {
+          items = [...items.slice(0, rankingLimit - 1), comparisonItem]
+        } else {
+          items = items.map((item) => ({ ...item, comparison: item.country === comparison }))
+        }
       }
     }
     sections.push({ ...section, items })
@@ -422,12 +430,50 @@ const getRankingSections = (records: MigrationRecord[], focal: string, compariso
   return sections.filter((section) => section.items.length > 0)
 }
 
+const transitionTrendYear = (year: number) => {
+  const svg = d3.select<SVGSVGElement, unknown>('#trend svg')
+  const activePoint = svg.select<SVGCircleElement>(`.trend-point[data-year="${year}"]`)
+  if (svg.empty() || activePoint.empty()) return
+
+  const activeX = activePoint.attr('cx')
+  if (activeX === null) return
+
+  svg.selectAll<SVGLineElement, unknown>('.trend-active-line')
+    .attr('data-year', year)
+    .interrupt()
+    .transition()
+    .duration(650)
+    .ease(d3.easeCubicInOut)
+    .attr('x1', activeX)
+    .attr('x2', activeX)
+
+  svg.selectAll<SVGCircleElement, unknown>('.trend-active-ring')
+    .each(function () {
+      const seriesIndex = this.getAttribute('data-series')
+      if (seriesIndex === null) return
+
+      const point = svg.select<SVGCircleElement>(`.trend-point-${seriesIndex}[data-year="${year}"]`)
+      if (point.empty()) return
+
+      d3.select(this)
+        .attr('data-year', year)
+        .interrupt()
+        .transition()
+        .duration(650)
+        .ease(d3.easeCubicInOut)
+        .attr('cx', point.attr('cx'))
+        .attr('cy', point.attr('cy'))
+    })
+}
+
 let updatePlaceOptionsFn: (targetFocal?: string) => void = () => {}
 let refreshDashboardFn: () => void = () => {}
+let selectYearFn: (year: number) => void = () => {}
 
-const render = (records: MigrationRecord[], mapFeatures: MapFeature[], mapNames: Set<string>) => {
+const render = (records: MigrationRecord[], mapFeatures: MapFeature[], mapNames: Set<string>, animateTrend = false) => {
   const focal = focalSelect.value
   const comparison = comparisonSelect.value
+  swapComparisonButton.hidden = levelSelect.value !== 'Country' || comparison === 'None'
   const year = Number(yearSelect.value)
   const direction = directionSelect.value as Direction
   const sex = sexSelect.value
@@ -511,7 +557,8 @@ const render = (records: MigrationRecord[], mapFeatures: MapFeature[], mapNames:
 
   renderMap(mapFeatures, focal, comparison, direction, includedCountries, comparisonIncludedCountries, endpointDirections, corridors, year, sex, inbound, outbound, worldHighlights, snapshot, mapNames)
   renderRanking(rankingSections, records, focal, year, sex, mapNames)
-  renderTrend(records, focal, comparison, direction, sex, year)
+  if (animateTrend) window.requestAnimationFrame(() => transitionTrendYear(year))
+  else renderTrend(records, focal, comparison, direction, sex, year)
 }
 
 const renderMap = (
@@ -559,6 +606,18 @@ const renderMap = (
   const worldBubbleNote = focal === 'World'
     ? (direction === 'Emigration' ? 'Top origins' : direction === 'Both' ? 'Top destinations (switch Direction for origins)' : 'Top destinations')
     : ''
+  const isAggregateFocal = locationMembers[focal] !== undefined
+  const isAggregateComparison = isComparing && locationMembers[comparison] !== undefined
+  const hasBothDirectionEndpoints = [...endpointDirections.values()].some((directions) => directions.size > 1)
+  const mapKeyItems = [
+    '<span><i class="map-key-swatch endpoint-immigration"></i>Immigration</span>',
+    '<span><i class="map-key-swatch endpoint-emigration"></i>Emigration</span>',
+    ...(focal !== 'World' ? [
+      `<span><i class="map-key-swatch ${isAggregateFocal ? 'focal-members' : 'focal-place'}"></i>${isAggregateFocal ? 'Focal members' : 'Focal place'}</span>`,
+      ...(isComparing ? [`<span><i class="map-key-swatch ${isAggregateComparison ? 'comparison-members' : 'comparison-place'}"></i>${isAggregateComparison ? 'Comparison members' : 'Comparison place'}</span>`] : []),
+      ...(hasBothDirectionEndpoints ? ['<span><i class="map-key-swatch both-endpoints"></i>Both-direction endpoints</span>'] : []),
+    ] : []),
+  ].join('')
 
   node.innerHTML = `
     <div class="globe-summary" data-focal="${focal}">
@@ -569,8 +628,9 @@ const renderMap = (
     <div class="map-hint-stack" aria-label="Map controls and context">
       <span><strong>${year}</strong> · ${sex}${worldBubbleNote ? ` · ${worldBubbleNote}` : ''}</span>
       <span>${isGlobe ? 'Drag to rotate · scroll to zoom' : '2D planar · drag to pan · scroll to zoom'}</span>
-      <span>Click country to focus · Shift+click to compare</span>
+      <span>${focal === 'World' ? 'Click country to focus' : 'Click country to focus · Shift+click to compare'}</span>
     </div>
+    <div class="map-context-key" aria-label="Map colour key">${mapKeyItems}</div>
     <div class="map-tooltip" role="status"></div>
   `
   const tooltip = d3.select(node).select<HTMLDivElement>('.map-tooltip')
@@ -658,7 +718,7 @@ const renderMap = (
         const dataName = getDataPlaceName(name)
         const inVal = snapshot.find((r) => r.Destination === dataName && r.Origin === 'World')?.['Migrant Stock'] ?? 0
         const outVal = snapshot.find((r) => r.Destination === 'World' && r.Origin === dataName)?.['Migrant Stock'] ?? 0
-        showTooltip(event, `<strong>${name}</strong><span>${year} · ${sex}</span><div style="margin-top:4px;font-size:11px;">Immigrants: <b>${formatExact(inVal)}</b><br/>Emigrants: <b>${formatExact(outVal)}</b></div><small style="color:#a0aec0;font-size:9px;margin-top:4px;display:block;">Click to focus · Shift+Click to compare</small>`)
+        showTooltip(event, `<strong>${name}</strong><span>${year} · ${sex}</span><div style="margin-top:4px;font-size:11px;">Immigrants: <b>${formatExact(inVal)}</b><br/>Emigrants: <b>${formatExact(outVal)}</b></div><small style="color:#a0aec0;font-size:9px;margin-top:4px;display:block;">${focal === 'World' ? 'Click to focus' : 'Click to focus · Shift+Click to compare'}</small>`)
       })
       .on('mousemove', (event: MouseEvent, d) => {
         const name = d.properties.name ?? ''
@@ -666,7 +726,7 @@ const renderMap = (
         const dataName = getDataPlaceName(name)
         const inVal = snapshot.find((r) => r.Destination === dataName && r.Origin === 'World')?.['Migrant Stock'] ?? 0
         const outVal = snapshot.find((r) => r.Destination === 'World' && r.Origin === dataName)?.['Migrant Stock'] ?? 0
-        showTooltip(event, `<strong>${name}</strong><span>${year} · ${sex}</span><div style="margin-top:4px;font-size:11px;">Immigrants: <b>${formatExact(inVal)}</b><br/>Emigrants: <b>${formatExact(outVal)}</b></div><small style="color:#a0aec0;font-size:9px;margin-top:4px;display:block;">Click to focus · Shift+Click to compare</small>`)
+        showTooltip(event, `<strong>${name}</strong><span>${year} · ${sex}</span><div style="margin-top:4px;font-size:11px;">Immigrants: <b>${formatExact(inVal)}</b><br/>Emigrants: <b>${formatExact(outVal)}</b></div><small style="color:#a0aec0;font-size:9px;margin-top:4px;display:block;">${focal === 'World' ? 'Click to focus' : 'Click to focus · Shift+Click to compare'}</small>`)
       })
       .on('mouseleave', hideTooltip)
       .on('click', (event: MouseEvent, d) => {
@@ -701,7 +761,7 @@ const renderMap = (
         const point = points.get(highlight.country)
         if (!point) return
         const bubbleLabel = highlight.direction === 'Emigration' ? 'Emigrant stock' : 'Immigrant stock'
-        const bubbleColour = highlight.direction === 'Emigration' ? colours.emigration : '#d96b43'
+        const bubbleColour = highlight.direction === 'Emigration' ? colours.emigration : colours.immigration
         highlightLayer.append('circle')
           .attr('class', 'world-highlight')
           .attr('data-country', highlight.country)
@@ -837,7 +897,7 @@ const renderRanking = (
   sex: string,
   mapNames: Set<string>,
 ) => {
-  const node = d3.select('#ranking').html('')
+  const node = d3.select('#ranking').html('').classed('single-section', sections.length === 1)
   sections.forEach((section) => {
     const sectionNode = node.append('section').attr('class', 'ranking-section')
     sectionNode.append('h3').text(section.title)
@@ -879,10 +939,12 @@ const renderRanking = (
         <b style="color:${d.direction === 'Immigration' ? colours.immigration : colours.emigration}">${formatExact(d.value)}</b>
       `)
 
-      body.append('div').attr('class', 'bar-track')
+      const barWidth = `${(d.value / max) * 100}%`
+      const barFill = body.append('div').attr('class', 'bar-track')
         .append('div').attr('class', 'bar-fill')
-        .style('width', `${(d.value / max) * 100}%`)
+        .style('width', '0%')
         .style('background', d.direction === 'Immigration' ? colours.immigration : colours.emigration)
+      window.requestAnimationFrame(() => barFill.style('width', barWidth))
 
       // Brushing & linking with map
       row.on('mouseenter', () => {
@@ -941,7 +1003,7 @@ const renderTrend = (records: MigrationRecord[], focal: string, comparison: stri
   const node = document.querySelector<HTMLDivElement>('#trend')!
   node.innerHTML = ''
   const width = node.clientWidth || 500
-  const height = 262
+  const height = window.innerHeight <= 850 ? 170 : 220
   const margin = { top: 12, right: 24, bottom: 28, left: 50 }
   const tooltip = d3.select(node).append('div').attr('class', 'trend-tooltip').attr('role', 'status')
   const showTooltip = (event: MouseEvent, seriesName: string, point: { year: number; value: number }) => {
@@ -1001,21 +1063,21 @@ const renderTrend = (records: MigrationRecord[], focal: string, comparison: stri
       const totalDir: 'Immigration' | 'Emigration' = direction === 'Emigration' ? 'Emigration' : 'Immigration'
       const totalNoun = totalDir === 'Emigration' ? 'Emigration' : 'Immigration'
       const primaryColour = totalDir === 'Emigration' ? colours.emigration : colours.immigration
-      d3.select('#trend-title').text(`${shortFocal} vs ${shortComp}: Total ${totalNoun}`)
+      d3.select('#trend-title').text(`${shortFocal} vs ${shortComp}: ${totalNoun}`)
       series = [
         { name: `${shortFocal} (${totalNoun.toLowerCase()})`, values: seriesFor(focal, totalDir), colour: primaryColour, axis: 'left' },
-        { name: `${shortComp} (${totalNoun.toLowerCase()})`, values: seriesFor(comparison, totalDir), colour: '#8b5cf6', axis: 'left' },
+        { name: `${shortComp} (${totalNoun.toLowerCase()})`, values: seriesFor(comparison, totalDir), colour: '#d99a2b', axis: 'left' },
       ]
     }
   } else {
     scopeToggle.style('display', 'none')
     if (isWorld) {
-      d3.select('#trend-title').text('Global Migration Stock Trend (1990–2024)')
+      d3.select('#trend-title').text('Global stock trend (1990–2024)')
       series = [
         { name: 'Global migrant stock', values: seriesFor('World', 'Immigration'), colour: '#172033', axis: 'left' },
       ]
     } else {
-      d3.select('#trend-title').text(`${shortFocal} Migration Stock Trend (1990–2024)`)
+      d3.select('#trend-title').text(`${shortFocal} stock trend (1990–2024)`)
       series = [
         { name: `${shortFocal} immigration`, values: seriesFor(focal, 'Immigration'), colour: colours.immigration, axis: 'left' },
         { name: `${shortFocal} emigration`, values: seriesFor(focal, 'Emigration'), colour: colours.emigration, axis: 'left' },
@@ -1045,6 +1107,7 @@ const renderTrend = (records: MigrationRecord[], focal: string, comparison: stri
   if (activeX !== undefined) {
     svg.append('line')
       .attr('class', 'trend-active-line')
+      .attr('data-year', activeYear)
       .attr('x1', activeX)
       .attr('x2', activeX)
       .attr('y1', margin.top)
@@ -1056,6 +1119,10 @@ const renderTrend = (records: MigrationRecord[], focal: string, comparison: stri
     svg.append('path').datum(s.values).attr('class', 'trend-line').attr('d', line).attr('stroke', s.colour)
     svg.selectAll(`.trend-point-${idx}`).data(s.values).join('circle')
       .attr('class', `trend-point trend-point-${idx}`)
+      .attr('data-year', (d) => d.year)
+      .attr('role', 'button')
+      .attr('tabindex', 0)
+      .attr('aria-label', (d) => `Show ${d.year} snapshot`)
       .attr('cx', (d) => x(d.year)!)
       .attr('cy', (d) => y(d.value))
       .attr('r', 4)
@@ -1063,12 +1130,21 @@ const renderTrend = (records: MigrationRecord[], focal: string, comparison: stri
       .on('mouseenter', (event: MouseEvent, d) => showTooltip(event, s.name, d))
       .on('mousemove', (event: MouseEvent, d) => showTooltip(event, s.name, d))
       .on('mouseleave', hideTooltip)
+      .on('click', (_event: MouseEvent, d) => selectYearFn(d.year))
+      .on('keydown', (event: KeyboardEvent, d) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          selectYearFn(d.year)
+        }
+      })
 
     // Highlight outer ring for active snapshot year point
     const activePoint = s.values.find((d) => d.year === activeYear)
     if (activePoint && activeX !== undefined) {
       svg.append('circle')
         .attr('class', 'trend-active-ring')
+        .attr('data-series', idx)
+        .attr('data-year', activeYear)
         .attr('cx', activeX)
         .attr('cy', y(activePoint.value))
         .attr('r', 7.5)
@@ -1230,7 +1306,7 @@ loadData().then(({ records, map }) => {
         yearSelect.value = String(currentYear)
         d3.selectAll('#year-buttons button').classed('active', false)
         d3.select(`#year-buttons button[data-year="${currentYear}"]`).classed('active', true)
-        render(records, map, mapNames)
+        render(records, map, mapNames, true)
       }
 
       playBtn.text('⏸ Pause').classed('playing', true)
@@ -1257,24 +1333,46 @@ loadData().then(({ records, map }) => {
           updatePlayButtonText(nextYear)
         }
 
-        render(records, map, mapNames)
+        render(records, map, mapNames, true)
       }, 1200)
     }
   }
   d3.select('#play-years').on('click', togglePlay)
 
-  d3.selectAll('#year-buttons button').on('click', function () {
+  selectYearFn = (year: number) => {
     if (playInterval !== null) {
       clearInterval(playInterval)
       playInterval = null
     }
+    yearSelect.value = String(year)
+    d3.selectAll('#year-buttons button').classed('active', false)
+    d3.select(`#year-buttons button[data-year="${year}"]`).classed('active', true)
+    updatePlayButtonText(year)
+    render(records, map, mapNames, true)
+  }
+
+  d3.select('#swap-comparison').on('click', () => {
+    const currentFocal = focalSelect.value
+    const currentComparison = comparisonSelect.value
+    if (currentComparison === 'None') return
+
+    focalSelect.value = currentComparison
+    updateComparisonOptions(false)
+    const canSwap = Array.from(comparisonSelect.options).some((option) => option.value === currentFocal)
+    if (!canSwap) {
+      focalSelect.value = currentFocal
+      updateComparisonOptions(false)
+      comparisonSelect.value = currentComparison
+      return
+    }
+    comparisonSelect.value = currentFocal
+    refreshDashboard()
+  })
+
+  d3.selectAll('#year-buttons button').on('click', function () {
     const button = d3.select(this)
     const selectedYear = Number(button.attr('data-year') ?? '2024')
-    yearSelect.value = String(selectedYear)
-    d3.selectAll('#year-buttons button').classed('active', false)
-    button.classed('active', true)
-    updatePlayButtonText(selectedYear)
-    render(records, map, mapNames)
+    selectYearFn(selectedYear)
   })
 
   d3.selectAll('#direction-buttons button').on('click', function () {
